@@ -53,16 +53,35 @@ VECTOR_STORE: str = os.environ.get("VECTOR_STORE", "chroma").strip().lower()
 
 # --- Query pipeline (Layer 2) ----------------------------------------------------------
 TOP_K: int = 4  # retrieved chunks per query (tunable knob)
-# Relevance-gate threshold (cosine similarity, higher-is-better). RE-LOCKED 2026-07-01 (Bug-Fixes)
-# at the bottom of the should-answer range once *casually-typed* questions were added to the eval
-# set — "What are nics salary expectations" (informal "nics", no "?") embeds at 0.368 and the old
-# 0.375 gate false-refused it before the LLM was ever called. New threshold sits just below the
-# lowest should-answer (0.350, "when can nic start"). The gate is now measured against OFF-TOPIC /
-# injection refuses only (its real job): those top out at 0.318, so there's a CLEAN gap and 0 leak.
-# The five unanswerable-*about-Nic* questions (0.368–0.484) clear the gate by design — the prompt-
-# side decline (M2.3-01) backstops that middle. Supersedes M4.2-03's 0.375. Re-derive:
-# `python -m query.calibrate`.
-RELEVANCE_THRESHOLD: float = 0.34
+# Subject of the corpus, in the third person. Used by `query.normalise` to rewrite second-person
+# questions ("Are you open to work?") before embedding — the corpus never says "you", so an
+# un-rewritten second-person question embeds ~0.10-0.23 lower and false-refuses at the gate.
+SUBJECT_NAME: str = "Nic"
+# Relevance-gate threshold (cosine similarity, higher-is-better). The gate is measured against
+# OFF-TOPIC / injection refuses only (its real job); the five unanswerable-*about-Nic* questions
+# clear it by design and the prompt-side decline (M2.3-01) backstops that middle. Re-derive with
+# `python -m query.calibrate` (run it against BOTH stores — the value must hold unchanged for each).
+#
+# [2026-07-01, Bug-Fixes] 0.375 -> 0.34. Casually-typed questions were added to the eval set;
+#   "What are nics salary expectations" (informal "nics", no "?") embeds at 0.368 and the 0.375 gate
+#   false-refused it before the LLM was ever called. 0.34 sat just below the then-lowest
+#   should-answer (0.350, "when can nic start"), with off-topic topping out at 0.318.
+#
+# [2026-07-08, Bug-Fixes] 0.34 -> 0.325. SUPERSEDES the above (its reasoning still holds; only the
+#   eval set grew). Second-person questions were added to the eval set after the live hero chip
+#   "Are you open to work?" was found never reaching the LLM (0.319 vs the 0.34 gate — the corpus is
+#   entirely third-person, so "you" has no anchor to Nic). `query.normalise` now rewrites those for
+#   embedding, which lifts them clear; but the cohort also surfaced "Do you know React?"
+#   -> "Does Nic know React?" at 0.335 (Chroma) / 0.338 (Pinecone) — a genuine should-answer sitting
+#   under the old gate. Cross-store safe window is 0.318 < T <= 0.335 (Chroma binds both ends):
+#     Chroma  : lowest should-answer 0.335, highest off-topic 0.318 (recommends 0.325)
+#     Pinecone: lowest should-answer 0.338, highest off-topic 0.314 (recommends 0.328)
+#   Take the conservative 0.325 so ONE value travels across the swap. Clean gap + 0 off-topic leaks
+#   on both. The 0.007 margin above "Recommend a good restaurant in London." (0.318) is tight
+#   because that question shares "London" with the corpus; the asymmetry is deliberate — a
+#   false-refuse is a visibly broken widget, while a false-pass merely costs one LLM call and is
+#   caught by the prompt-side decline (whose sources `pipeline.resolve_sources` then suppresses).
+RELEVANCE_THRESHOLD: float = 0.325
 
 # --- Generation (Layer 2, Stage 4) — Claude Haiku 4.5 via the Anthropic Messages API ---
 GEN_MODEL: str = "claude-haiku-4-5"  # bare alias; grounded extractive QA — smallest model is plenty

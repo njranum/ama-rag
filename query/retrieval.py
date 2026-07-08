@@ -1,6 +1,7 @@
 """Layer 2, Stages 1-2 — embed the query and retrieve top-k chunks from the vector store.
 
-Embeds the question with `input_type="query"` (same model/dimension as Layer 1 — the seam), runs a
+Rewrites the question to the third person first (`query.normalise`, retrieval-side only), then
+embeds it with `input_type="query"` (same model/dimension as Layer 1 — the seam), runs a
 cosine top-k search against local Chroma, and returns results with scores normalised to **cosine
 similarity, higher-is-better** (Chroma returns a distance ≈ 1 − cosine). That normalisation is what
 lets one threshold value travel unchanged from local Chroma to prod Pinecone. See
@@ -16,6 +17,7 @@ from pinecone import Pinecone
 
 import config
 from ingest.embed_store import get_collection, get_index
+from query.normalise import to_third_person
 
 
 @dataclass(frozen=True)
@@ -67,10 +69,15 @@ def retrieve(
     Routes to the configured store (config.VECTOR_STORE): local Chroma (dev) or the hosted Pinecone
     index (prod). Both normalise to cosine similarity, so the relevance gate is store-agnostic and
     the calibrated threshold travels unchanged across the swap (M4.2-01).
+
+    The question is rewritten to the third person before embedding (`query.normalise`) — the corpus
+    only ever says "Nic", never "you". This is retrieval-side ONLY: `generate.stream_answer` is
+    handed the caller's original `question`, so the model always sees the visitor's own wording.
     """
+    embed_text = to_third_person(question)
     if config.VECTOR_STORE == "pinecone":
-        return _retrieve_pinecone(question, k=k, index=index, client=client)
-    return _retrieve_chroma(question, k=k, collection=collection, client=client)
+        return _retrieve_pinecone(embed_text, k=k, index=index, client=client)
+    return _retrieve_chroma(embed_text, k=k, collection=collection, client=client)
 
 
 def _retrieve_chroma(

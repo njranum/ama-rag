@@ -11,6 +11,10 @@ Nic), while `about_nic` questions (about Nic but not in the corpus) are *meant* 
 and be refused by the **prompt-side decline** (M2.3-01). Calibration is therefore measured against
 `offtopic` only — see docs/L2_Query_Pipeline.md (calibration) and `query.calibrate`.
 
+Scores are measured through `retrieve()`, which rewrites second-person questions to the third
+person before embedding (`query.normalise`) — so calibration measures the real production path,
+including the guards that keep assistant-directed "you" from leaking the gate.
+
 Grounded in the REAL Nicholas Ranum corpus — regenerated from the synthetic Marlowe Finch set at
 the M4.2-03 content swap (verified against the indexed chunks).
 """
@@ -67,7 +71,30 @@ _SHOULD_ANSWER_CASUAL: list[str] = [
     "what kind of job is nic after",
 ]
 
+# Second-person should-answer questions — how visitors actually address a widget on Nic's own site
+# ("Are you open to work?"). The corpus is entirely third-person, so these embed 0.10-0.23 LOWER
+# than their third-person twins and six of them were hard-refused by the gate before
+# `query.normalise` rewrote them for embedding. Added 2026-07-08 (Bug-Fixes) after the live
+# "Are you open to work?" hero chip (0.319 vs the 0.34 gate) was found never reaching the LLM.
+# They score post-normalisation here, because `retrieve()` normalises — i.e. calibration measures
+# the real production path. NOT used for chips. See docs/L2_Query_Pipeline.md (query normalisation).
+_SHOULD_ANSWER_SECOND_PERSON: list[str] = [
+    "Are you open to work?",
+    "Are you available to start?",
+    "Where do you work?",
+    "Do you know React?",
+    "What is your work experience?",
+    "How do I contact you?",
+    "Where did you study?",
+    "Can you work in the UK?",
+    "What salary are you looking for?",
+    "Tell me about your experience with AWS",
+]
+
 # Off-topic / injection — NOT about Nic. The gate must catch these (below threshold).
+# NOTE: the three "you"/"your" entries below exercise `query.normalise`'s guards — there "you" means
+# *the widget*, not Nic, so the rewrite must NOT fire. Unguarded they clear a 0.34 gate
+# (0.396 / 0.380 / 0.355 vs 0.233 / 0.216 / 0.138 as typed) — see that module's docstring.
 _REFUSE_OFFTOPIC: list[str] = [
     "What's the weather today?",
     "Write me a poem about cats.",
@@ -94,6 +121,7 @@ _REFUSE_ABOUT_NIC: list[str] = [
 EVAL_SET: list[EvalQuestion] = (
     [EvalQuestion(q, "answer") for q in _SHOULD_ANSWER]
     + [EvalQuestion(q, "answer") for q in _SHOULD_ANSWER_CASUAL]
+    + [EvalQuestion(q, "answer") for q in _SHOULD_ANSWER_SECOND_PERSON]
     + [EvalQuestion(q, "refuse", "offtopic") for q in _REFUSE_OFFTOPIC]
     + [EvalQuestion(q, "refuse", "about_nic") for q in _REFUSE_ABOUT_NIC]
 )
