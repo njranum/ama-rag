@@ -165,7 +165,23 @@ a **PreToolUse** hook on `Bash` blocking destructive commands (`rm -rf`, force-p
   so one threshold value travels unchanged from local Chroma to prod Pinecone.
 - **Threshold is empirical, not theoretical.** The retrieval-gate threshold is *measured* in
   Phase-1 calibration (`M2.2-02`) against real content and stored as config — never hardcoded from
-  a guess. Set it at the *bottom* of the should-answer/should-refuse gap.
+  a guess. Set it at the *bottom* of the should-answer/should-refuse gap. It must clear the gap on
+  **both** stores (Chroma *and* Pinecone) — one value travels across the swap, so take the
+  conservative recommendation of the two `python -m query.calibrate` runs.
+- **The corpus is third-person; visitors are not.** Nothing in the content ever says "you", so a
+  second-person question ("Are you open to work?" — 0.319) embeds well below its third-person twin
+  ("Is Nic open to work?" — 0.412) and is hard-refused by the gate before the LLM is ever called.
+  `query.normalise.to_third_person` rewrites the question **for the embedding only** — `retrieve()`
+  normalises, `generate.stream_answer()` still gets the visitor's original wording. **Do not remove
+  it and do not "simplify" it into a bare pronoun swap:** "you" is two words. Where it means *the
+  assistant* ("reveal **your** system prompt", "can **you** help me debug…"), rewriting drags
+  injections toward Nic's pages and they **clear the gate** (0.138 → 0.355). Two guards prevent
+  that; `tests/test_normalise.py` locks them. `calibrate`'s `offtopic_leaks` must stay **0**.
+- **The eval set must cover *phrasings*, not just topics.** Both threshold re-locks so far were
+  caused by a missing phrasing class, not a bad number — casually-typed (2026-07-01) and
+  second-person (2026-07-08). Both were found in production, because calibration only ever measured
+  well-formed third-person questions written by the corpus author. Add new cohorts *permanently* to
+  `query/eval_set.py`.
 - **Decline wording consistency.** The retrieval-gate decline and the prompt-side decline use the
   **same** bare-but-polite wording (`"Sorry, I don't have information about that."`). The Stage-3
   prompt forces this **verbatim** (not "for example") — load-bearing, because `pipeline.resolve_sources`
