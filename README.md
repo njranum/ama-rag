@@ -5,8 +5,12 @@ questions about his background and get **grounded, conversational answers**, str
 token with the exact source passages cited. The model answers *about* Nic, in the third person,
 and only from curated content: nothing outside the knowledge base can ever surface in an answer.
 
+**▶ Live — try it: [nicjranum.uk/ask](https://nicjranum.uk/ask)** — ask it anything about Nic's
+background and watch the answer stream in with its sources.
+
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![Next.js](https://img.shields.io/badge/Next.js-15-black)
+[![Live demo](https://img.shields.io/badge/demo-nicjranum.uk%2Fask-brightgreen)](https://nicjranum.uk/ask)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 <!-- HERO: the widget mid-answer — streamed text with source cards below. ~900px wide. -->
@@ -26,6 +30,11 @@ offline ingestion, an online RAG query pipeline, the streaming API, and the brow
 design is settled and documented in [`docs/`](docs/); this repo is the execution of it.
 
 ## Demo
+
+The widget is **live and testable** at **[nicjranum.uk/ask](https://nicjranum.uk/ask)** — no setup
+required. Try a question it should answer ("What's Nic's experience with AWS?") and one it
+shouldn't ("What's the capital of France?") to see the relevance gate decline before the model is
+ever called.
 
 <!-- DEMO GIF: one full cycle — type a question, watch it stream, source cards appear, then an
      off-topic question that trips the relevance gate and gets a polite decline. ~900px, <10s. -->
